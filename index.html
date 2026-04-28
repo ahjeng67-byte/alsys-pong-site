@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pong Game</title>
+<style>
+body {
+  background: #222;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  margin: 0;
+  padding: 0;
+}
+canvas {
+  border: 2px solid #fff;
+  display: block;
+  margin: 20px auto;
+  background: #000;
+}
+</style>
+</head>
+<body>
+<h1>Pong</h1>
+<canvas id="pong" width="800" height="400"></canvas>
+<script>
+const canvas = document.getElementById('pong');
+const ctx = canvas.getContext('2d');
+
+const paddleWidth = 10;
+const paddleHeight = 80;
+const paddleSpeed = 6;
+
+const leftPaddle = {
+  x: 0,
+  y: canvas.height/2 - paddleHeight/2,
+  width: paddleWidth,
+  height: paddleHeight,
+  dy: 0
+};
+
+const rightPaddle = {
+  x: canvas.width - paddleWidth,
+  y: canvas.height/2 - paddleHeight/2,
+  width: paddleWidth,
+  height: paddleHeight,
+  dy: 0
+};
+
+const ballSize = 10;
+const ball = {
+  x: canvas.width/2 - ballSize/2,
+  y: canvas.height/2 - ballSize/2,
+  dx: 4 * (Math.random() > 0.5 ? 1 : -1),
+  dy: 4 * (Math.random() > 0.5 ? 1 : -1),
+  size: ballSize
+};
+
+let leftScore = 0;
+let rightScore = 0;
+
+function drawRect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function drawBall(x, y, size, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, size, size);
+}
+
+function draw() {
+  // Clear
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Draw paddles
+  drawRect(leftPaddle.x, leftPaddle.y, leftPaddle.width, leftPaddle.height, '#fff');
+  drawRect(rightPaddle.x, rightPaddle.y, rightPaddle.width, rightPaddle.height, '#fff');
+
+  // Draw ball
+  drawBall(ball.x, ball.y, ball.size, '#fff');
+
+  // Draw scores
+  ctx.font = '24px Arial';
+  ctx.fillText(leftScore, canvas.width/4, 30);
+  ctx.fillText(rightScore, 3*canvas.width/4, 30);
+}
+
+function update() {
+  // Move paddles
+  leftPaddle.y += leftPaddle.dy;
+  rightPaddle.y += rightPaddle.dy;
+
+  // Prevent paddles from going out of canvas
+  leftPaddle.y = Math.max(Math.min(leftPaddle.y, canvas.height - leftPaddle.height), 0);
+  rightPaddle.y = Math.max(Math.min(rightPaddle.y, canvas.height - rightPaddle.height), 0);
+
+  // Move ball
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  // Top and bottom collision
+  if (ball.y <= 0 || ball.y + ball.size >= canvas.height) {
+    ball.dy *= -1;
+  }
+
+  // Paddle collision
+  if (ball.x <= leftPaddle.x + leftPaddle.width &&
+      ball.y + ball.size >= leftPaddle.y &&
+      ball.y <= leftPaddle.y + leftPaddle.height) {
+    ball.dx *= -1;
+    ball.x = leftPaddle.x + leftPaddle.width;
+  }
+
+  if (ball.x + ball.size >= rightPaddle.x &&
+      ball.y + ball.size >= rightPaddle.y &&
+      ball.y <= rightPaddle.y + rightPaddle.height) {
+    ball.dx *= -1;
+    ball.x = rightPaddle.x - ball.size;
+  }
+
+  // Score update
+  if (ball.x < 0) {
+    rightScore++;
+    resetBall();
+  } else if (ball.x + ball.size > canvas.width) {
+    leftScore++;
+    resetBall();
+  }
+}
+
+function resetBall() {
+  ball.x = canvas.width/2 - ball.size/2;
+  ball.y = canvas.height/2 - ball.size/2;
+  ball.dx = 4 * (Math.random() > 0.5 ? 1 : -1);
+  ball.dy = 4 * (Math.random() > 0.5 ? 1 : -1);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'w' || e.key === 'W') {
+    leftPaddle.dy = -paddleSpeed;
+  } else if (e.key === 's' || e.key === 'S') {
+    leftPaddle.dy = paddleSpeed;
+  }
+  if (e.key === 'ArrowUp') {
+    rightPaddle.dy = -paddleSpeed;
+  } else if (e.key === 'ArrowDown') {
+    rightPaddle.dy = paddleSpeed;
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'w' || e.key === 'W' || e.key === 's' || e.key === 'S') {
+    leftPaddle.dy = 0;
+  }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    rightPaddle.dy = 0;
+  }
+});
+
+loop();
+</script>
+</body>
+</html>
