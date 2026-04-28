@@ -1,171 +1,394 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Pong Game</title>
-<style>
-body {
-  background: #222;
-  color: #fff;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  margin: 0;
-  padding: 0;
-}
-canvas {
-  border: 2px solid #fff;
-  display: block;
-  margin: 20px auto;
-  background: #000;
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ALSYS iPhone Pong</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #17294a, #030711 75%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      color: white;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .game-shell {
+      width: 100vw;
+      height: 100svh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom);
+    }
+
+    header {
+      text-align: center;
+      padding: 8px 0 6px;
+      flex: 0 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(18px, 5vw, 26px);
+      letter-spacing: 2px;
+      color: #d9f6ff;
+    }
+
+    .hud {
+      margin-top: 5px;
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      font-size: 14px;
+      color: #bfeaff;
+    }
+
+    .canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      max-width: 430px;
+      max-height: 760px;
+      background: #07101f;
+      border: 2px solid #57d7ff;
+      border-radius: 18px;
+      box-shadow: 0 0 26px rgba(87, 215, 255, 0.28);
+      display: block;
+    }
+
+    footer {
+      flex: 0 0 auto;
+      text-align: center;
+      padding: 8px 0 10px;
+      color: #c9e9ff;
+      font-size: 13px;
+    }
+
+    button {
+      margin-top: 6px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 999px;
+      background: #57d7ff;
+      color: #06101f;
+      font-weight: 800;
+      font-size: 15px;
+    }
+  </style>
 </head>
 <body>
-<h1>Pong</h1>
-<canvas id="pong" width="800" height="400"></canvas>
-<script>
-const canvas = document.getElementById('pong');
-const ctx = canvas.getContext('2d');
+  <main class="game-shell">
+    <header>
+      <h1>ALSYS PONG</h1>
+      <div class="hud">
+        <div>Score: <span id="score">0</span></div>
+        <div>Lives: <span id="lives">3</span></div>
+      </div>
+    </header>
 
-const paddleWidth = 10;
-const paddleHeight = 80;
-const paddleSpeed = 6;
+    <section class="canvas-wrap">
+      <canvas id="game"></canvas>
+    </section>
 
-const leftPaddle = {
-  x: 0,
-  y: canvas.height/2 - paddleHeight/2,
-  width: paddleWidth,
-  height: paddleHeight,
-  dy: 0
-};
+    <footer>
+      Drag left or right to move the paddle<br />
+      <button id="restart">Restart Game</button>
+    </footer>
+  </main>
 
-const rightPaddle = {
-  x: canvas.width - paddleWidth,
-  y: canvas.height/2 - paddleHeight/2,
-  width: paddleWidth,
-  height: paddleHeight,
-  dy: 0
-};
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const restartBtn = document.getElementById("restart");
 
-const ballSize = 10;
-const ball = {
-  x: canvas.width/2 - ballSize/2,
-  y: canvas.height/2 - ballSize/2,
-  dx: 4 * (Math.random() > 0.5 ? 1 : -1),
-  dy: 4 * (Math.random() > 0.5 ? 1 : -1),
-  size: ballSize
-};
+    let W = 390;
+    let H = 650;
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+    let won = false;
+    let bricks = [];
 
-let leftScore = 0;
-let rightScore = 0;
+    const paddle = {
+      x: 0,
+      y: 0,
+      w: 95,
+      h: 13
+    };
 
-function drawRect(x, y, w, h, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-}
+    const ball = {
+      x: 0,
+      y: 0,
+      r: 7,
+      dx: 3.2,
+      dy: -3.8
+    };
 
-function drawBall(x, y, size, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, size, size);
-}
+    const letters = {
+      A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+      L: ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+      S: ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
+      Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"]
+    };
 
-function draw() {
-  // Clear
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      W = rect.width;
+      H = rect.height;
 
-  // Draw paddles
-  drawRect(leftPaddle.x, leftPaddle.y, leftPaddle.width, leftPaddle.height, '#fff');
-  drawRect(rightPaddle.x, rightPaddle.y, rightPaddle.width, rightPaddle.height, '#fff');
+      paddle.w = Math.max(78, W * 0.25);
+      paddle.h = 13;
+      paddle.y = H - 42;
+      paddle.x = Math.min(Math.max(paddle.x, 0), W - paddle.w);
 
-  // Draw ball
-  drawBall(ball.x, ball.y, ball.size, '#fff');
+      ball.r = Math.max(6, W * 0.018);
+      createWordBricks();
+    }
 
-  // Draw scores
-  ctx.font = '24px Arial';
-  ctx.fillText(leftScore, canvas.width/4, 30);
-  ctx.fillText(rightScore, 3*canvas.width/4, 30);
-}
+    function createWordBricks() {
+      bricks = [];
+      const word = "ALSYS";
+      const gap = Math.max(2, W * 0.006);
+      const letterGap = Math.max(8, W * 0.025);
+      const brickW = Math.max(6.5, W * 0.022);
+      const brickH = Math.max(7, H * 0.017);
+      const letterWidth = 5 * (brickW + gap);
+      const totalWidth = word.length * letterWidth + (word.length - 1) * letterGap;
+      let offsetX = (W - totalWidth) / 2;
+      const startY = Math.max(45, H * 0.08);
 
-function update() {
-  // Move paddles
-  leftPaddle.y += leftPaddle.dy;
-  rightPaddle.y += rightPaddle.dy;
+      for (const ch of word) {
+        const pattern = letters[ch];
+        for (let row = 0; row < pattern.length; row++) {
+          for (let col = 0; col < pattern[row].length; col++) {
+            if (pattern[row][col] === "1") {
+              bricks.push({
+                x: offsetX + col * (brickW + gap),
+                y: startY + row * (brickH + gap),
+                w: brickW,
+                h: brickH,
+                alive: true,
+                hue: 185 + row * 10 + col * 4
+              });
+            }
+          }
+        }
+        offsetX += letterWidth + letterGap;
+      }
+    }
 
-  // Prevent paddles from going out of canvas
-  leftPaddle.y = Math.max(Math.min(leftPaddle.y, canvas.height - leftPaddle.height), 0);
-  rightPaddle.y = Math.max(Math.min(rightPaddle.y, canvas.height - rightPaddle.height), 0);
+    function resetBall() {
+      ball.x = W / 2;
+      ball.y = H - 75;
+      ball.dx = Math.random() > 0.5 ? 3.2 : -3.2;
+      ball.dy = -3.8;
+      paddle.x = W / 2 - paddle.w / 2;
+    }
 
-  // Move ball
-  ball.x += ball.dx;
-  ball.y += ball.dy;
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      gameOver = false;
+      won = false;
+      resizeCanvas();
+      resetBall();
+      updateHud();
+    }
 
-  // Top and bottom collision
-  if (ball.y <= 0 || ball.y + ball.size >= canvas.height) {
-    ball.dy *= -1;
-  }
+    function updateHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+    }
 
-  // Paddle collision
-  if (ball.x <= leftPaddle.x + leftPaddle.width &&
-      ball.y + ball.size >= leftPaddle.y &&
-      ball.y <= leftPaddle.y + leftPaddle.height) {
-    ball.dx *= -1;
-    ball.x = leftPaddle.x + leftPaddle.width;
-  }
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fill();
+    }
 
-  if (ball.x + ball.size >= rightPaddle.x &&
-      ball.y + ball.size >= rightPaddle.y &&
-      ball.y <= rightPaddle.y + rightPaddle.height) {
-    ball.dx *= -1;
-    ball.x = rightPaddle.x - ball.size;
-  }
+    function drawBricks() {
+      for (const b of bricks) {
+        if (!b.alive) continue;
+        ctx.fillStyle = `hsl(${b.hue}, 95%, 58%)`;
+        drawRoundedRect(b.x, b.y, b.w, b.h, 3);
+        ctx.strokeStyle = "rgba(255,255,255,0.25)";
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      }
+    }
 
-  // Score update
-  if (ball.x < 0) {
-    rightScore++;
-    resetBall();
-  } else if (ball.x + ball.size > canvas.width) {
-    leftScore++;
-    resetBall();
-  }
-}
+    function drawPaddle() {
+      ctx.fillStyle = "#57d7ff";
+      drawRoundedRect(paddle.x, paddle.y, paddle.w, paddle.h, 7);
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      drawRoundedRect(paddle.x + 10, paddle.y + 3, paddle.w - 20, 3, 2);
+    }
 
-function resetBall() {
-  ball.x = canvas.width/2 - ball.size/2;
-  ball.y = canvas.height/2 - ball.size/2;
-  ball.dx = 4 * (Math.random() > 0.5 ? 1 : -1);
-  ball.dy = 4 * (Math.random() > 0.5 ? 1 : -1);
-}
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
 
-function loop() {
-  update();
-  draw();
-  requestAnimationFrame(loop);
-}
+    function drawMessage(title, subtitle) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.68)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `bold ${Math.max(30, W * 0.1)}px Arial`;
+      ctx.fillText(title, W / 2, H / 2 - 18);
+      ctx.font = `${Math.max(15, W * 0.045)}px Arial`;
+      ctx.fillText(subtitle, W / 2, H / 2 + 24);
+      ctx.textAlign = "left";
+    }
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'w' || e.key === 'W') {
-    leftPaddle.dy = -paddleSpeed;
-  } else if (e.key === 's' || e.key === 'S') {
-    leftPaddle.dy = paddleSpeed;
-  }
-  if (e.key === 'ArrowUp') {
-    rightPaddle.dy = -paddleSpeed;
-  } else if (e.key === 'ArrowDown') {
-    rightPaddle.dy = paddleSpeed;
-  }
-});
+    function moveBall() {
+      ball.x += ball.dx;
+      ball.y += ball.dy;
 
-document.addEventListener('keyup', (e) => {
-  if (e.key === 'w' || e.key === 'W' || e.key === 's' || e.key === 'S') {
-    leftPaddle.dy = 0;
-  }
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    rightPaddle.dy = 0;
-  }
-});
+      if (ball.x + ball.r > W || ball.x - ball.r < 0) ball.dx *= -1;
+      if (ball.y - ball.r < 0) ball.dy *= -1;
 
-loop();
-</script>
+      if (
+        ball.x > paddle.x &&
+        ball.x < paddle.x + paddle.w &&
+        ball.y + ball.r > paddle.y &&
+        ball.y - ball.r < paddle.y + paddle.h
+      ) {
+        const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+        ball.dx = hit * 5.3;
+        ball.dy = -Math.abs(ball.dy) - 0.05;
+      }
+
+      if (ball.y - ball.r > H) {
+        lives--;
+        updateHud();
+        if (lives <= 0) {
+          gameOver = true;
+        } else {
+          resetBall();
+        }
+      }
+    }
+
+    function brickCollision() {
+      for (const b of bricks) {
+        if (!b.alive) continue;
+        if (
+          ball.x + ball.r > b.x &&
+          ball.x - ball.r < b.x + b.w &&
+          ball.y + ball.r > b.y &&
+          ball.y - ball.r < b.y + b.h
+        ) {
+          b.alive = false;
+          ball.dy *= -1;
+          score += 10;
+          updateHud();
+          break;
+        }
+      }
+
+      if (bricks.length && bricks.every(b => !b.alive)) {
+        won = true;
+      }
+    }
+
+    function update() {
+      if (gameOver || won) return;
+      moveBall();
+      brickCollision();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      drawBricks();
+      drawPaddle();
+      drawBall();
+
+      if (gameOver) drawMessage("GAME OVER", "Tap Restart to try again");
+      if (won) drawMessage("YOU WIN!", "You cleared ALSYS");
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function movePaddleFromClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      paddle.x = x - paddle.w / 2;
+      if (paddle.x < 0) paddle.x = 0;
+      if (paddle.x + paddle.w > W) paddle.x = W - paddle.w;
+    }
+
+    canvas.addEventListener("touchstart", e => {
+      e.preventDefault();
+      movePaddleFromClientX(e.touches[0].clientX);
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", e => {
+      e.preventDefault();
+      movePaddleFromClientX(e.touches[0].clientX);
+    }, { passive: false });
+
+    canvas.addEventListener("mousemove", e => {
+      movePaddleFromClientX(e.clientX);
+    });
+
+    restartBtn.addEventListener("click", resetGame);
+    window.addEventListener("resize", resetGame);
+    window.addEventListener("orientationchange", () => setTimeout(resetGame, 250));
+
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        this.beginPath();
+        this.moveTo(x + r, y);
+        this.lineTo(x + w - r, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + r);
+        this.lineTo(x + w, y + h - r);
+        this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        this.lineTo(x + r, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - r);
+        this.lineTo(x, y + r);
+        this.quadraticCurveTo(x, y, x + r, y);
+        this.closePath();
+      };
+    }
+
+    resetGame();
+    loop();
+  </script>
 </body>
 </html>
